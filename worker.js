@@ -7,7 +7,7 @@
  * https://YOUR-USERNAME.github.io
  * Do not include /project-nz/ in the origin.
  */
-const MODEL = "@cf/zai-org/glm-4.7-flash";
+const MODEL = "openai/gpt-6.2-sol";
 const MAX_MESSAGES = 12;
 const MAX_MESSAGE_CHARS = 500;
 const MAX_BODY_CHARS = 12000;
