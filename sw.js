@@ -1,9 +1,10 @@
-const CACHE_NAME = "project-nz-part1-v1";
+const CACHE_NAME = "project-nz-part1-v2";
 const APP_FILES = [
   "./",
   "./index.html",
   "./styles.css",
   "./app.js",
+  "./config.js",
   "./manifest.webmanifest",
   "./icons/icon-192.png",
   "./icons/icon-512.png"
