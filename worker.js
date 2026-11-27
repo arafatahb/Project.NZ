@@ -15,6 +15,41 @@ const MAX_BODY_CHARS = 12000;
 // Lightweight per-isolate throttling. It is best-effort, not a global security boundary.
 const recentRequests = new Map();
 
+function extractAIText(data) {
+  // OpenAI Responses API
+  if (typeof data.output_text === "string" &&
+      data.output_text.trim()) {
+    return data.output_text.trim();
+  }
+
+  // Responses API fallback
+  if (Array.isArray(data.output)) {
+    const texts = data.output
+      .filter(item => item.type === "message")
+      .flatMap(item => item.content || [])
+      .filter(item => item.type === "output_text")
+      .map(item => item.text);
+
+    if (texts.length) return texts.join("\n");
+  }
+
+  // Chat Completions API
+  const content = data.choices?.[0]?.message?.content;
+
+  if (typeof content === "string" && content.trim()) {
+    return content.trim();
+  }
+
+  if (Array.isArray(content)) {
+    return content
+      .filter(item => item.type === "text")
+      .map(item => item.text)
+      .join("\n");
+  }
+
+  console.error("Unexpected AI response:", data);
+  throw new Error("AI returned no readable text.");
+}
 function json(data, status, origin) {
   return new Response(JSON.stringify(data), {
     status,
@@ -111,7 +146,7 @@ export default {
         max_tokens: 500,
         temperature: 0.6
       });
-      const reply = typeof result?.response === "string" ? result.response :
+      const reply = extractAIText(data);
         (typeof result?.output_text === "string" ? result.output_text : "");
       if (!reply.trim()) {
         return json({ error: "The model returned no text. Please try again." }, 502, allowedOrigin);
