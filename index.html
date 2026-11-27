@@ -11,7 +11,6 @@
   <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
-  <div id="ai-core-container">
   <div class="app-shell">
     <header class="topbar">
       <a class="brand" href="#" aria-label="PROJECT NZ home">
@@ -19,7 +18,7 @@
         <span><strong>PROJECT NZ</strong><small>PERSONAL ASSISTANT</small></span>
       </a>
       <div class="top-actions">
-        <span class="status"><i></i> LOCAL MODE</span>
+        <span class="status" id="connectionMode"><i></i> LOCAL MODE</span>
         <button id="installBtn" class="icon-button install-button" hidden>Install</button>
         <button id="menuBtn" class="icon-button" aria-label="Open menu" aria-expanded="false">☰</button>
       </div>
@@ -35,7 +34,7 @@
     <main>
       <section class="hero-panel">
         <div class="hero-copy">
-          <p class="eyebrow">SYSTEM ONLINE · BUILD 0.1.0</p>
+          <p class="eyebrow">SYSTEM ONLINE · BUILD 0.2.0</p>
           <h1>Your day.<br><span>Your intelligence.</span></h1>
           <p class="hero-description">A private starting point for your personal AI assistant. This first build runs locally and works offline after it has been loaded once.</p>
           <div class="hero-buttons">
@@ -88,7 +87,7 @@
           <input id="chatInput" type="text" maxlength="500" autocomplete="off" placeholder="Message NZ…" required>
           <button type="submit" aria-label="Send message">➤</button>
         </form>
-        <p class="privacy-note">This demo processes messages in your browser. It does not send them to an AI server.</p>
+        <p class="privacy-note">Local commands stay on this device. When an AI endpoint is configured, chat messages are sent to that service for a reply. Avoid sharing sensitive information.</p>
       </section>
 
       <section id="aboutSection" class="about-panel" hidden>
@@ -104,8 +103,9 @@
       </section>
     </main>
 
-    <footer><span>PROJECT NZ</span><span>BUILD 0.1.0 · PWA FOUNDATION</span></footer>
+    <footer><span>PROJECT NZ</span><span>BUILD 0.2.0 · PWA FOUNDATION</span></footer>
   </div>
+  <script src="./config.js" defer></script>
   <script src="./app.js" defer></script>
 </body>
 </html>
