@@ -4,5 +4,5 @@
  * This file is public. NEVER put API tokens, passwords, or secret keys here.
  */
 window.NZ_CONFIG = {
-  AI_ENDPOINT: "https://nz-ai-gateway.arafathossainur.workers.dev/"
+  AI_ENDPOINT: "https://nz-ai-gateway.arafathossainur.workers.dev"
 };
