@@ -99,32 +99,58 @@ function loadConversation() {
   }
 }
 
-async function askAI() {
-  const messages = [...chatLog.querySelectorAll(".message")]
-    .slice(-13)
-    .map((node) => ({
-      role: node.classList.contains("user-message") ? "user" : "assistant",
-      content: (node.querySelector("p")?.textContent || "").slice(0, 500)
-    }))
-    .filter((item) => item.content && item.content !== "Thinking…");
 
-  const response = await fetch(AI_ENDPOINT, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ messages })
-  });
+const NZ_CONFIG = {
+  AI_ENDPOINT:
+    "https://nz-ai-gateway.arafathossainur.workers.dev/"
+};
 
-  let data = {};
-  try { data = await response.json(); } catch (_) {}
-  if (!response.ok) {
-    const message = typeof data.error === "string" ? data.error : `AI service returned HTTP ${response.status}.`;
-    throw new Error(message);
+async function askNZ(message, previousMessages = []) {
+  const messages = [
+    ...previousMessages,
+    {
+      role: "user",
+      content: message
+    }
+  ];
+
+  const response = await fetch(
+    NZ_CONFIG.AI_ENDPOINT,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        messages
+      })
+    }
+  );
+
+  let data;
+
+  try {
+    data = await response.json();
+  } catch {
+    throw new Error("NZ gateway returned invalid JSON.");
   }
-  if (typeof data.reply !== "string" || !data.reply.trim()) {
-    throw new Error("The AI service returned an empty response.");
+
+  if (!response.ok || !data.success) {
+    throw new Error(
+      data.error || `Gateway error: ${response.status}`
+    );
   }
-  return data.reply.trim();
+
+  if (
+    typeof data.reply !== "string" ||
+    !data.reply.trim()
+  ) {
+    throw new Error("NZ received an empty response.");
+  }
+
+  return data.reply;
 }
+
 
 async function sendMessage(text) {
   const clean = text.trim().slice(0, 500);
@@ -139,7 +165,7 @@ async function sendMessage(text) {
   const pending = addMessage("assistant", "Thinking…", false);
   const paragraph = pending.querySelector("p");
   try {
-    const reply = await askAI();
+    const reply = await askNZ();
     paragraph.textContent = reply;
   } catch (error) {
     console.error("NZ AI request failed:", error);
