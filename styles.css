@@ -108,4 +108,4 @@ footer { display:flex; justify-content:space-between; gap:12px; padding:20px 4px
 }
 @media (prefers-reduced-motion: reduce) {
   *,*::before,*::after { animation-duration:.01ms !important; animation-iteration-count:1 !important; scroll-behavior:auto !important; }
-}
+  }
