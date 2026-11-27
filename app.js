@@ -7,6 +7,7 @@ const menu = $("#sideMenu");
 const menuBtn = $("#menuBtn");
 const chatSection = $("#chatSection");
 const aboutSection = $("#aboutSection");
+const AI_ENDPOINT = String(window.NZ_CONFIG?.AI_ENDPOINT || "").trim();
 
 function nowLabel() {
   return new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
@@ -25,10 +26,10 @@ function addMessage(role, text, save = true) {
 
   const name = document.createElement("span");
   name.className = "message-name";
-  name.textContent = role === "user" ? "YOU" : "NZ · LOCAL ASSISTANT";
+  name.textContent = role === "user" ? "YOU" : (AI_ENDPOINT ? "NZ · AI ASSISTANT" : "NZ · LOCAL ASSISTANT");
 
   const paragraph = document.createElement("p");
-  paragraph.textContent = text; // textContent prevents user messages being interpreted as HTML.
+  paragraph.textContent = text;
 
   const time = document.createElement("time");
   time.textContent = nowLabel();
@@ -39,16 +40,17 @@ function addMessage(role, text, save = true) {
   chatLog.scrollTop = chatLog.scrollHeight;
 
   if (save) saveConversation();
+  return article;
 }
 
 function getLocalReply(message) {
   const q = message.toLowerCase().trim();
 
   if (["help", "what can you do?", "what can you do"].includes(q)) {
-    return "In this first build I can answer a few local commands:\n• help — show this guide\n• system status — check this build\n• what time is it — show your device time\n• date — show today's date\n\nI am not connected to an online AI model yet. That comes in Part 2.";
+    return "Available local commands:\n• help — show this guide\n• system status — check this build\n• what time is it — show your device time\n• date — show today's date\n\nWhen the secure AI gateway is configured and online, I can also answer general questions.";
   }
   if (q.includes("system status") || q === "status") {
-    return `PROJECT NZ build 0.1.0\nInterface: operational\nMode: local demo\nNetwork: ${navigator.onLine ? "online" : "offline"}\nSaved chat: browser local storage\nAI API: not connected\nVoice and camera: not implemented yet`;
+    return `PROJECT NZ build 0.2.0\nInterface: operational\nMode: ${AI_ENDPOINT && navigator.onLine ? "AI gateway configured" : "local mode"}\nNetwork: ${navigator.onLine ? "online" : "offline"}\nSaved chat: browser local storage\nAI endpoint: ${AI_ENDPOINT ? "configured" : "not configured"}\nOffline commands: available`;
   }
   if (q.includes("what time") || q === "time") {
     return `Your device time is ${new Date().toLocaleTimeString()}.`;
@@ -57,9 +59,17 @@ function getLocalReply(message) {
     return `Your device date is ${new Date().toLocaleDateString(undefined, { weekday: "long", year: "numeric", month: "long", day: "numeric" })}.`;
   }
   if (q.includes("hello") || q === "hi" || q.startsWith("hey")) {
-    return "Hello. NZ local interface is ready. Type “help” to see the commands available in this build.";
+    return "Hello. PROJECT NZ is ready. You can speak with me in English or বাংলা when the AI connection is available.";
   }
-  return "I received your message, but this build does not have an AI model connected yet. For now, try “help”, “system status”, “what time is it” or “date”. In Part 2 we will connect an AI brain without making the interface depend on one provider.";
+  return "NZ is currently in local mode. Connect the secure AI gateway while online to enable general AI conversations. Your built-in commands still work offline.";
+}
+
+function isLocalCommand(message) {
+  const q = message.toLowerCase().trim();
+  return ["help", "what can you do?", "what can you do", "status", "system status", "time", "date",
+    "what time is it", "hello", "hi"].includes(q) ||
+    q.includes("system status") || q.includes("what time") ||
+    q.includes("today's date") || q.includes("todays date");
 }
 
 function saveConversation() {
@@ -89,11 +99,54 @@ function loadConversation() {
   }
 }
 
-function sendMessage(text) {
-  const clean = text.trim();
+async function askAI() {
+  const messages = [...chatLog.querySelectorAll(".message")]
+    .slice(-13)
+    .map((node) => ({
+      role: node.classList.contains("user-message") ? "user" : "assistant",
+      content: (node.querySelector("p")?.textContent || "").slice(0, 500)
+    }))
+    .filter((item) => item.content && item.content !== "Thinking…");
+
+  const response = await fetch(AI_ENDPOINT, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ messages })
+  });
+
+  let data = {};
+  try { data = await response.json(); } catch (_) {}
+  if (!response.ok) {
+    const message = typeof data.error === "string" ? data.error : `AI service returned HTTP ${response.status}.`;
+    throw new Error(message);
+  }
+  if (typeof data.reply !== "string" || !data.reply.trim()) {
+    throw new Error("The AI service returned an empty response.");
+  }
+  return data.reply.trim();
+}
+
+async function sendMessage(text) {
+  const clean = text.trim().slice(0, 500);
   if (!clean) return;
   addMessage("user", clean);
-  addMessage("assistant", getLocalReply(clean));
+
+  if (!AI_ENDPOINT || !navigator.onLine || isLocalCommand(clean)) {
+    addMessage("assistant", getLocalReply(clean));
+    return;
+  }
+
+  const pending = addMessage("assistant", "Thinking…", false);
+  const paragraph = pending.querySelector("p");
+  try {
+    const reply = await askAI();
+    paragraph.textContent = reply;
+  } catch (error) {
+    console.error("NZ AI request failed:", error);
+    paragraph.textContent = `I couldn't reach the AI service. ${error.message || "Please check your connection and Worker configuration."}\n\nYour local commands remain available.`;
+  }
+  saveConversation();
+  chatLog.scrollTop = chatLog.scrollHeight;
 }
 
 chatForm.addEventListener("submit", (event) => {
@@ -145,13 +198,14 @@ $("#clearChatBtn").addEventListener("click", () => {
 
 function updateNetworkState() {
   $("#networkState").textContent = navigator.onLine ? "Online" : "Offline";
+  const mode = $("#connectionMode");
+  if (mode) mode.innerHTML = `<i></i> ${AI_ENDPOINT && navigator.onLine ? "AI READY" : "LOCAL MODE"}`;
 }
 window.addEventListener("online", updateNetworkState);
 window.addEventListener("offline", updateNetworkState);
 updateNetworkState();
 loadConversation();
 
-// PWA install prompt: shown only when the browser says installation is available.
 let deferredInstallPrompt = null;
 const installBtn = $("#installBtn");
 window.addEventListener("beforeinstallprompt", (event) => {
@@ -171,7 +225,6 @@ window.addEventListener("appinstalled", () => {
   addMessage("assistant", "PROJECT NZ has been installed on this device.");
 });
 
-// Service workers require HTTPS or localhost. GitHub Pages provides HTTPS.
 if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
   window.addEventListener("load", () => {
     navigator.serviceWorker.register("./sw.js").catch((error) => {
