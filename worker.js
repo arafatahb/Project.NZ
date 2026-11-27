@@ -7,7 +7,7 @@
  * https://YOUR-USERNAME.github.io
  * Do not include /project-nz/ in the origin.
  */
-const MODEL = "openai/gpt-6.2-sol";
+const MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 const MAX_MESSAGES = 12;
 const MAX_MESSAGE_CHARS = 500;
 const MAX_BODY_CHARS = 12000;
