@@ -23,7 +23,7 @@ SET UP THE AI GATEWAY (PHONE-FRIENDLY)
 6. Replace the starter code with the complete contents of worker.js from this project. Save and deploy.
 7. Open the Worker Settings area and find Bindings.
 8. Add a Workers AI binding. Set the variable name to exactly AI. Save and deploy again.
-9. Add a plain-text environment variable named ALLOWED_ORIGIN. Its value must be your GitHub Pages origin only, for example https://YOUR-USERNAME.github.io . Do not include /project-nz/ or a trailing path. Save and deploy.
+9. Add a plain-text environment variable named ALLOWED_ORIGIN. Its value must be your GitHub Pages origin only, for example https://arafatahb.github.io . Do not include /project-nz/ or a trailing path. Save and deploy.
 10. Copy the Worker HTTPS URL shown by Cloudflare.
 
 CONNECT THE PWA
