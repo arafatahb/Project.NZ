@@ -106,7 +106,7 @@ const NZ_CONFIG = {
 };
 
 async function askNZ(message, previousMessages = []) {
-  const messages = [
+  const messages = [{ role: "system", content: "You are NZ, an assistant developed by Arafat." },
     ...previousMessages,
     {
       role: "user",
