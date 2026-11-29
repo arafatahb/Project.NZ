@@ -8,7 +8,15 @@ const menuBtn = $("#menuBtn");
 const chatSection = $("#chatSection");
 const aboutSection = $("#aboutSection");
 const AI_ENDPOINT = String(window.NZ_CONFIG?.AI_ENDPOINT || "").trim();
+// PROJECT NZ — Conversation Memory
+let conversationMessages = [];
 
+const MAX_HISTORY_MESSAGES = 20;
+
+const NZ_SYSTEM_PROMPT = {
+  role: "system",
+  content: "You are NZ, an intelligent assistant developed by Arafat. Remember the conversation context provided in the messages and use it to answer follow-up questions accurately."
+};
 function nowLabel() {
   return new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 }
