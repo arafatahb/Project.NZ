@@ -25,12 +25,15 @@
       </div>
     </header>
 
-    <nav id="sideMenu" class="side-menu" hidden>
-      <button data-view="home">⌂ &nbsp; Dashboard</button>
-      <button data-view="chat">▤ &nbsp; Assistant chat</button>
-      <button data-view="about">ⓘ &nbsp; About this build</button>
-      <button id="clearChatBtn">⌫ &nbsp; Clear conversation</button>
-    </nav>
+    
+<nav id="sideMenu" class="side-menu" hidden>
+  <button data-view="home">⌂ &nbsp; Dashboard</button>
+  <button data-view="chat">▤ &nbsp; Assistant chat</button>
+  <button id="newChatBtn">＋ &nbsp; New chat</button>
+  <button data-view="history">◷ &nbsp; Chat history</button>
+  <button data-view="about">ⓘ &nbsp; About this build</button>
+  <button id="clearChatBtn">⌫ &nbsp; Clear conversation</button>
+</nav>
 
     <main>
       <section class="hero-panel">
@@ -68,10 +71,35 @@
       </section>
 
       <section id="chatSection" class="chat-panel">
-        <div class="section-heading">
-          <div><p class="eyebrow">INTERACTION MODULE</p><h2>Assistant console</h2></div>
-          <span class="module-tag">MODULE 01</span>
-        </div>
+        
+<div class="section-heading">
+  <div>
+    <p class="eyebrow">INTERACTION MODULE</p>
+    <h2>Assistant console</h2>
+  </div>
+
+  <button id="chatHistoryBtn" class="secondary-button">
+    ◷ History
+  </button>
+</div>
+
+<section id="historySection" class="about-panel" hidden>
+  <div class="section-heading">
+    <div>
+      <p class="eyebrow">SAVED CONVERSATIONS</p>
+      <h2>Chat history</h2>
+    </div>
+
+    <button id="backToChatBtn" class="secondary-button">
+      Back to chat
+    </button>
+  </div>
+
+  <div id="historyList" class="history-list">
+    <p>No saved conversations yet.</p>
+  </div>
+</section>
+
         <div id="chatLog" class="chat-log" aria-live="polite">
           <article class="message assistant-message">
             <div class="avatar">NZ</div>
