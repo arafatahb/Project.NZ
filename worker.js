@@ -1,23 +1,25 @@
+
 /**
  * PROJECT NZ — AI GATEWAY
- * Build: 0.4.0
+ * Build: 0.4.1
  * Runtime: Cloudflare Workers
  *
  * Frontend:
  * https://arafatahb.github.io/Project.NZ/
  *
  * AI Provider: Cloudflare Workers AI
- * Model: @cf/zai-org/glm-4.7-flash
+ * Model: openai/gpt-6.2-sol
  */
 
 const CONFIG = {
   PROJECT: "PROJECT NZ",
-  VERSION: "0.4.0",
+  VERSION: "0.4.1",
 
   ALLOWED_ORIGINS: [
     "https://arafatahb.github.io"
   ],
 
+  // GPT-6.2-Sol model
   MODEL: "openai/gpt-6.2-sol",
 
   MAX_MESSAGES: 30,
@@ -47,7 +49,7 @@ function json(data, status = 200, origin = null) {
   });
 }
 
-// Extract generated text from common Workers AI response shapes.
+// Extract generated text from supported response formats.
 function extractText(result) {
   if (typeof result === "string") {
     return result.trim();
@@ -55,6 +57,10 @@ function extractText(result) {
 
   if (typeof result?.response === "string") {
     return result.response.trim();
+  }
+
+  if (typeof result?.output_text === "string") {
+    return result.output_text.trim();
   }
 
   if (typeof result?.output === "string") {
@@ -73,7 +79,11 @@ function extractText(result) {
 
   if (Array.isArray(content)) {
     return content
-      .map(item => typeof item === "string" ? item : item?.text || "")
+      .map(item =>
+        typeof item === "string"
+          ? item
+          : item?.text || ""
+      )
       .filter(Boolean)
       .join("\n")
       .trim();
@@ -97,20 +107,25 @@ function validateMessages(messages) {
   }
 
   const validRoles = ["system", "user", "assistant"];
-
   const cleaned = [];
 
   for (const item of messages) {
     if (!item || typeof item !== "object") {
-      return { error: "Invalid message format." };
+      return {
+        error: "Invalid message format."
+      };
     }
 
     if (!validRoles.includes(item.role)) {
-      return { error: "Invalid message role." };
+      return {
+        error: "Invalid message role."
+      };
     }
 
     if (typeof item.content !== "string") {
-      return { error: "Message content must be text." };
+      return {
+        error: "Message content must be text."
+      };
     }
 
     const content = item.content.trim();
@@ -137,7 +152,9 @@ function validateMessages(messages) {
     };
   }
 
-  return { messages: cleaned };
+  return {
+    messages: cleaned
+  };
 }
 
 export default {
@@ -156,10 +173,12 @@ export default {
         }, 403);
       }
 
-      // 2. Handle CORS preflight before other request handling.
+      // 2. Handle CORS preflight.
       if (request.method === "OPTIONS") {
         if (!origin) {
-          return new Response(null, { status: 204 });
+          return new Response(null, {
+            status: 204
+          });
         }
 
         return new Response(null, {
@@ -195,8 +214,13 @@ export default {
       }
 
       // 5. Confirm AI binding exists.
-      if (!env.AI || typeof env.AI.run !== "function") {
-        console.error("Workers AI binding is missing.");
+      if (
+        !env.AI ||
+        typeof env.AI.run !== "function"
+      ) {
+        console.error(
+          "Workers AI binding is missing."
+        );
 
         return json({
           success: false,
@@ -228,7 +252,7 @@ export default {
         }, 400, origin);
       }
 
-      // 8. Accept either messages[] or a single message/prompt.
+      // 8. Accept messages[] or a single message/prompt.
       let incomingMessages = body.messages;
 
       if (!incomingMessages) {
@@ -245,7 +269,9 @@ export default {
         }
       }
 
-      const validation = validateMessages(incomingMessages);
+      const validation = validateMessages(
+        incomingMessages
+      );
 
       if (validation.error) {
         return json({
@@ -254,7 +280,7 @@ export default {
         }, 400, origin);
       }
 
-      // 9. Run GLM 4.7 Flash through the native AI binding.
+      // 9. Run GPT-6.2-Sol through Cloudflare AI binding.
       const result = await env.AI.run(
         CONFIG.MODEL,
         {
@@ -267,7 +293,7 @@ export default {
 
       if (!answer) {
         console.error(
-          "AI returned an empty or unrecognized response."
+          "GPT-6.2-Sol returned an empty or unrecognized response."
         );
 
         return json({
@@ -276,7 +302,7 @@ export default {
         }, 502, origin);
       }
 
-      // 11. Return compatible response fields.
+      // 11. Return frontend-compatible response fields.
       return json({
         success: true,
         response: answer,
@@ -287,7 +313,10 @@ export default {
       }, 200, origin);
 
     } catch (error) {
-      console.error("PROJECT NZ Worker error:", error);
+      console.error(
+        "PROJECT NZ Worker error:",
+        error
+      );
 
       return json({
         success: false,
