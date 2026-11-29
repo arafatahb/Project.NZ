@@ -113,9 +113,12 @@ const NZ_CONFIG = {
     "https://nz-ai-gateway.arafathossainur.workers.dev"
 };
 
-async function askNZ(message, previousMessages = []) {
-  const messages = [{ role: "system", content: "You are NZ, an assistant developed by Arafat." },
-    ...previousMessages,
+
+async function askNZ(message) {
+  // Build the conversation context.
+  const messages = [
+    NZ_SYSTEM_PROMPT,
+    ...conversationMessages.slice(-MAX_HISTORY_MESSAGES),
     {
       role: "user",
       content: message
@@ -149,14 +152,30 @@ async function askNZ(message, previousMessages = []) {
     );
   }
 
-  if (
-    typeof data.reply !== "string" ||
-    !data.reply.trim()
-  ) {
+  const reply = data.reply;
+
+  if (typeof reply !== "string" || !reply.trim()) {
     throw new Error("NZ received an empty response.");
   }
 
-  return data.reply;
+  // Save both sides of the conversation.
+  conversationMessages.push(
+    {
+      role: "user",
+      content: message
+    },
+    {
+      role: "assistant",
+      content: reply
+    }
+  );
+
+  // Keep only the latest 20 conversation messages.
+  conversationMessages = conversationMessages.slice(
+    -MAX_HISTORY_MESSAGES
+  );
+
+  return reply;
 }
 
 
