@@ -20,7 +20,7 @@ const CONFIG = {
   ],
 
   // GPT-6.2-Sol model
-  MODEL: "openai/gpt-6.2-sol",
+  MODEL: "@cf/openai/gpt-oss-20b",",
 
   MAX_MESSAGES: 30,
   MAX_MESSAGE_LENGTH: 12000,
