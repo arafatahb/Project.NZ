@@ -933,3 +933,323 @@ function openChat(chatId) {
 // ==========================================
 // 14. NEW CHAT
 // ==========
+function startNewChat() {
+  if (isSending) {
+    alert("Please wait until the current response finishes.");
+    return;
+  }
+
+  createNewChat();
+
+  chatLog.replaceChildren();
+
+  addMessage(
+    "assistant",
+    "Hello. I'm NZ. How can I help you today?"
+  );
+
+  showView("chat");
+}
+
+const newChatBtn = $("#newChatBtn");
+
+if (newChatBtn) {
+  newChatBtn.addEventListener("click", startNewChat);
+}
+// ==========================================
+// 15. DELETE SPECIFIC CHAT + ITS MEMORY
+// ==========================================
+
+function deleteChat(chatId) {
+  if (isSending) {
+    alert("Please wait until the current response finishes.");
+    return;
+  }
+
+  const chat = chatHistory.find(
+    (item) => item.id === chatId
+  );
+
+  if (!chat) {
+    return;
+  }
+
+  const confirmed = confirm(
+    `Delete "${chat.title}" and its related Global Memory?\n\n` +
+    "This action cannot be undone."
+  );
+
+  if (!confirmed) {
+    return;
+  }
+
+  // Delete this chat's memory entries.
+  deleteChatMemory(chatId);
+
+  // Delete only this chat's transcript.
+  chatHistory = chatHistory.filter(
+    (item) => item.id !== chatId
+  );
+
+  if (activeChatId === chatId) {
+    if (chatHistory.length > 0) {
+      activeChatId = chatHistory[0].id;
+
+      renderChat(getActiveChat());
+
+    } else {
+      createNewChat();
+
+      chatLog.replaceChildren();
+
+      addMessage(
+        "assistant",
+        "Hello. I'm NZ. How can I help you today?"
+      );
+    }
+  }
+  saveChatHistory();
+  saveActiveChat();
+
+  renderChatHistory();
+
+  if (historySection && !historySection.hidden) {
+    showView("history");
+  }
+}
+
+// ==========================================
+// 16. CLEAR CURRENT CHAT
+// ==========================================
+
+const clearChatBtn = $("#clearChatBtn");
+
+if (clearChatBtn) {
+  clearChatBtn.addEventListener("click", () => {
+    if (isSending) {
+      alert("Please wait until the current response finishes.");
+      return;
+    }
+
+    if (
+      !confirm(
+        "Clear the current conversation?\n\n" +
+        "Global Memory and other saved chats will remain."
+      )
+    ) {
+      return;
+    }
+
+    // Clear current transcript only.
+    chatLog.replaceChildren();
+
+    addMessage(
+      "assistant",
+      "Conversation cleared. NZ is ready."
+    );
+
+    // Global memory is intentionally preserved.
+    saveConversation();
+    
+menu.hidden = true;
+
+    menuBtn.setAttribute(
+      "aria-expanded",
+      "false"
+    );
+  });
+}
+
+// ==========================================
+// 17. NAVIGATION
+// ==========================================
+
+function showView(view) {
+  const showAbout = view === "about";
+  const showHistory = view === "history";
+
+  chatSection.hidden = showAbout || showHistory;
+
+  if (aboutSection) {
+    aboutSection.hidden = !showAbout;
+  }
+
+  if (historySection) {
+    historySection.hidden = !showHistory;
+  }
+
+  if (view === "chat") {
+    chatSection.hidden = false;
+
+    chatSection.scrollIntoView({
+      behavior: "smooth",
+      block: "start"
+    });
+
+    if (!isSending) {
+      chatInput.focus();
+    }
+
+  } else if (showAbout) {
+    aboutSection.scrollIntoView({
+      behavior: "smooth",
+      block: "start"
+    });
+
+  } else if (showHistory) {
+    renderChatHistory();
+
+    historySection.scrollIntoView({
+      behavior: "smooth",
+      block: "start"
+    });
+
+  } else {
+    window.scrollTo({
+      top: 0,
+      behavior: "smooth"
+    });
+  }
+
+  menu.hidden = true;
+
+  menuBtn.setAttribute(
+    "aria-expanded",
+    "false"
+  );
+}
+
+$("#startChatBtn").addEventListener("click", () => {
+  showView("chat");
+});
+
+$("#aboutBtn").addEventListener("click", () => {
+  showView("about");
+});
+
+$("#backHomeBtn").addEventListener("click", () => {
+  showView("home");
+});
+
+const chatHistoryBtn = $("#chatHistoryBtn");
+
+if (chatHistoryBtn) {
+  chatHistoryBtn.addEventListener("click", () => {
+    showView("history");
+  });
+}
+
+const backToChatBtn = $("#backToChatBtn");
+if (backToChatBtn) {
+  backToChatBtn.addEventListener("click", () => {
+    showView("chat");
+  });
+}
+
+menuBtn.addEventListener("click", () => {
+  menu.hidden = !menu.hidden;
+
+  menuBtn.setAttribute(
+    "aria-expanded",
+    String(!menu.hidden)
+  );
+});
+
+menu.querySelectorAll("[data-view]").forEach((button) => {
+  button.addEventListener("click", () => {
+    showView(button.dataset.view);
+  });
+});
+
+// ==========================================
+// 18. NETWORK STATUS
+// ==========================================
+
+function updateNetworkState() {
+  const networkState = $("#networkState");
+
+  if (networkState) {
+    networkState.textContent =
+      navigator.onLine ? "Online" : "Offline";
+  }
+
+  const mode = $("#connectionMode");
+
+  if (mode) {
+    mode.textContent =
+      AI_ENDPOINT && navigator.onLine
+        ? "AI READY"
+        : "LOCAL MODE";
+  }
+}
+window.addEventListener("online", updateNetworkState);
+window.addEventListener("offline", updateNetworkState);
+
+updateNetworkState();
+
+// ==========================================
+// 19. RESTORE SAVED CONVERSATIONS
+// ==========================================
+
+loadConversationData();
+
+// ==========================================
+// 20. PWA INSTALLATION
+// ==========================================
+
+let deferredInstallPrompt = null;
+
+const installBtn = $("#installBtn");
+
+window.addEventListener("beforeinstallprompt", (event) => {
+  event.preventDefault();
+
+  deferredInstallPrompt = event;
+
+  if (installBtn) {
+    installBtn.hidden = false;
+  }
+});
+
+if (installBtn) {
+  installBtn.addEventListener("click", async () => {
+    if (!deferredInstallPrompt) {
+      return;
+    }
+
+    deferredInstallPrompt.prompt();
+
+    await deferredInstallPrompt.userChoice;
+
+    deferredInstallPrompt = null;
+    installBtn.hidden = true;
+  });
+}
+window.addEventListener("appinstalled", () => {
+  if (installBtn) {
+    installBtn.hidden = true;
+  }
+});
+
+// ==========================================
+// 21. SERVICE WORKER
+// ==========================================
+
+if (
+  "serviceWorker" in navigator &&
+  (
+    location.protocol === "https:" ||
+    location.hostname === "localhost"
+  )
+) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker
+      .register("./sw.js")
+      .catch((error) => {
+        console.error(
+          "Service worker registration failed:",
+          error
+        );
+      });
+  });
+}
