@@ -109,3 +109,99 @@ footer { display:flex; justify-content:space-between; gap:12px; padding:20px 4px
 @media (prefers-reduced-motion: reduce) {
   *,*::before,*::after { animation-duration:.01ms !important; animation-iteration-count:1 !important; scroll-behavior:auto !important; }
   }
+/* ==========================================
+   PROJECT NZ — CHAT HISTORY
+   Part 3.3
+========================================== */
+
+.history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 22px;
+}
+
+.history-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid rgba(130, 160, 210, 0.16);
+  border-radius: 14px;
+  background: rgba(20, 30, 48, 0.72);
+  transition: border-color 0.2s, background 0.2s;
+}
+
+.history-item:hover {
+  border-color: rgba(100, 160, 255, 0.55);
+  background: rgba(30, 45, 68, 0.85);
+}
+
+.history-info {
+  flex: 1;
+  min-width: 0;
+  cursor: pointer;
+}
+
+.history-title {
+  display: block;
+  color: #edf3ff;
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.history-date {
+  display: block;
+  margin-top: 6px;
+  color: #8999b3;
+  font-size: 11px;
+}
+
+.history-actions {
+  display: flex;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.history-actions button {
+  border: 1px solid rgba(140, 160, 190, 0.2);
+  border-radius: 9px;
+  padding: 8px 10px;
+  background: rgba(255, 255, 255, 0.04);
+  color: #dce7fa;
+  cursor: pointer;
+}
+
+.history-actions button:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.history-actions .history-delete {
+  color: #ff8d96;
+}
+
+.history-empty {
+  padding: 28px 16px;
+  text-align: center;
+  color: #8999b3;
+  border: 1px dashed rgba(130, 160, 210, 0.25);
+  border-radius: 14px;
+}
+
+#chatHistoryBtn {
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+@media (max-width: 480px) {
+  .history-item {
+    padding: 12px;
+  }
+
+  .history-actions button {
+    padding: 8px;
+    font-size: 11px;
+  }
+}
