@@ -18,7 +18,7 @@ const CONFIG = {
     "https://arafatahb.github.io"
   ],
 
-  MODEL: "openai/gpt-6.2-sol",
+  MODEL: "google/gemini-4-neon",
 
   MAX_MESSAGES: 30,
   MAX_MESSAGE_LENGTH: 12000,
