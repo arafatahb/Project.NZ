@@ -165,7 +165,7 @@ async function sendMessage(text) {
   const pending = addMessage("assistant", "Thinking…", false);
   const paragraph = pending.querySelector("p");
   try {
-    const reply = await askNZ();
+    const reply = await askNZ(clean);
     paragraph.textContent = reply;
   } catch (error) {
     console.error("NZ AI request failed:", error);
