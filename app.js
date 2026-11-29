@@ -102,7 +102,7 @@ function loadConversation() {
 
 const NZ_CONFIG = {
   AI_ENDPOINT:
-    "https://nz-ai-gateway.arafathossainur.workers.dev/"
+    "https://nz-ai-gateway.arafathossainur.workers.dev"
 };
 
 async function askNZ(message, previousMessages = []) {
