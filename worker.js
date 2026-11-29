@@ -18,7 +18,7 @@ const CONFIG = {
     "https://arafatahb.github.io"
   ],
 
-  MODEL: "@cf/zai-org/glm-4.7-flash",
+  MODEL: "openai/gpt-6.2-sol",
 
   MAX_MESSAGES: 30,
   MAX_MESSAGE_LENGTH: 12000,
