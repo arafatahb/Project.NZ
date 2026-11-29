@@ -1,3 +1,4 @@
+
 /**
  * PROJECT NZ — AI GATEWAY
  * Build: 0.4.0
@@ -254,77 +255,27 @@ export default {
         }, 400, origin);
       }
 
-      // 9. Run GLM 4.7 Flash with streaming enabled.
-const stream = await env.AI.run(
-  CONFIG.MODEL,
-  {
-    messages: validation.messages,
-    stream: true
-  }
-);
+      // 9. Run GLM 4.7 Flash through the native AI binding.
+      const result = await env.AI.run(
+        CONFIG.MODEL,
+        {
+          messages: validation.messages
+        }
+      );
 
-// 10. Collect all streamed text into one answer.
-let answer = "";
-let buffer = "";
-const decoder = new TextDecoder();
+      // 10. Extract the assistant response.
+      const answer = extractText(result);
 
-for await (const chunk of stream) {
-  buffer += decoder.decode(chunk, { stream: true });
+      if (!answer) {
+        console.error(
+          "AI returned an empty or unrecognized response."
+        );
 
-  const lines = buffer.split(/\r?\n/);
-  buffer = lines.pop() || "";
-
-  for (const line of lines) {
-    if (!line.startsWith("data:")) continue;
-
-    const data = line.slice(5).trim();
-
-    if (!data || data === "[DONE]") continue;
-
-    try {
-      const parsed = JSON.parse(data);
-      answer += parsed.response || "";
-    } catch {
-      // Ignore incomplete or invalid SSE data.
-    }
-  }
-}
-
-// Process any remaining buffered data.
-buffer += decoder.decode();
-
-if (buffer.startsWith("data:")) {
-  const data = buffer.slice(5).trim();
-
-  if (data && data !== "[DONE]") {
-    try {
-      const parsed = JSON.parse(data);
-      answer += parsed.response || "";
-    } catch {
-      // Ignore invalid final data.
-    }
-  }
-}
-
-// 11. Check whether the AI returned an answer.
-if (!answer.trim()) {
-  console.error("AI returned an empty or unrecognized response.");
-
-  return json({
-    success: false,
-    error: "The AI returned an empty response."
-  }, 502, origin);
-}
-
-// 12. Return the complete answer as JSON.
-return json({
-  success: true,
-  response: answer,
-  reply: answer,
-  text: answer,
-  project: "PROJECT NZ",
-  model: CONFIG.MODEL
-}, 200, origin);
+        return json({
+          success: false,
+          error: "The AI returned an empty response."
+        }, 502, origin);
+      }
 
       // 11. Return compatible response fields.
       return json({
@@ -349,4 +300,3 @@ return json({
     }
   }
 };
-        
