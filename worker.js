@@ -1,160 +1,302 @@
-/*
- * PROJECT NZ — Cloudflare Worker AI gateway
- * Cloudflare Dashboard > Workers & Pages > Create Worker
- * Add a Workers AI binding named AI, then paste this file into the Worker editor.
+/**
+ * PROJECT NZ — AI GATEWAY
+ * Build: 0.4.0
+ * Runtime: Cloudflare Workers
  *
- * Set variable ALLOWED_ORIGIN to the exact site origin, e.g.
- * https://YOUR-USERNAME.github.io
- * Do not include /project-nz/ in the origin.
+ * Frontend:
+ * https://arafatahb.github.io/Project.NZ/
+ *
+ * AI Provider: Cloudflare Workers AI
+ * Model: @cf/zai-org/glm-4.7-flash
  */
-const MODEL = "@cf/zai-org/glm-4.7-flash";
-const MAX_MESSAGES = 12;
-const MAX_MESSAGE_CHARS = 500;
-const MAX_BODY_CHARS = 12000;
 
-// Lightweight per-isolate throttling. It is best-effort, not a global security boundary.
-const recentRequests = new Map();
+const CONFIG = {
+  PROJECT: "PROJECT NZ",
+  VERSION: "0.4.0",
 
-function extractAIText(data) {
-  // OpenAI Responses API
-  if (typeof data.output_text === "string" &&
-      data.output_text.trim()) {
-    return data.output_text.trim();
+  ALLOWED_ORIGINS: [
+    "https://arafatahb.github.io"
+  ],
+
+  MODEL: "@cf/zai-org/glm-4.7-flash",
+
+  MAX_MESSAGES: 30,
+  MAX_MESSAGE_LENGTH: 12000,
+  MAX_REQUEST_SIZE: 100000
+};
+
+// Standard JSON response with CORS headers.
+function json(data, status = 200, origin = null) {
+  const headers = {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff"
+  };
+
+  if (origin && CONFIG.ALLOWED_ORIGINS.includes(origin)) {
+    headers["Access-Control-Allow-Origin"] = origin;
+    headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS";
+    headers["Access-Control-Allow-Headers"] = "Content-Type";
+    headers["Access-Control-Max-Age"] = "86400";
+    headers["Vary"] = "Origin";
   }
 
-  // Responses API fallback
-  if (Array.isArray(data.output)) {
-    const texts = data.output
-      .filter(item => item.type === "message")
-      .flatMap(item => item.content || [])
-      .filter(item => item.type === "output_text")
-      .map(item => item.text);
+  return new Response(JSON.stringify(data), {
+    status,
+    headers
+  });
+}
 
-    if (texts.length) return texts.join("\n");
+// Extract generated text from common Workers AI response shapes.
+function extractText(result) {
+  if (typeof result === "string") {
+    return result.trim();
   }
 
-  // Chat Completions API
-  const content = data.choices?.[0]?.message?.content;
+  if (typeof result?.response === "string") {
+    return result.response.trim();
+  }
 
-  if (typeof content === "string" && content.trim()) {
+  if (typeof result?.output === "string") {
+    return result.output.trim();
+  }
+
+  if (typeof result?.text === "string") {
+    return result.text.trim();
+  }
+
+  const content = result?.choices?.[0]?.message?.content;
+
+  if (typeof content === "string") {
     return content.trim();
   }
 
   if (Array.isArray(content)) {
     return content
-      .filter(item => item.type === "text")
-      .map(item => item.text)
-      .join("\n");
+      .map(item => typeof item === "string" ? item : item?.text || "")
+      .filter(Boolean)
+      .join("\n")
+      .trim();
   }
 
-  console.error("Unexpected AI response:", data);
-  throw new Error("AI returned no readable text.");
-}
-function json(data, status, origin) {
-  return new Response(JSON.stringify(data), {
-    status,
-    headers: {
-      "Content-Type": "application/json; charset=utf-8",
-      "Cache-Control": "no-store",
-      "Access-Control-Allow-Origin": origin || "null",
-      "Vary": "Origin"
-    }
-  });
+  return "";
 }
 
-function corsHeaders(origin) {
-  return {
-    "Access-Control-Allow-Origin": origin,
-    "Access-Control-Allow-Methods": "POST, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type",
-    "Access-Control-Max-Age": "86400",
-    "Vary": "Origin"
-  };
+// Validate incoming chat messages.
+function validateMessages(messages) {
+  if (!Array.isArray(messages) || messages.length === 0) {
+    return {
+      error: "Please provide at least one chat message."
+    };
+  }
+
+  if (messages.length > CONFIG.MAX_MESSAGES) {
+    return {
+      error: `Maximum ${CONFIG.MAX_MESSAGES} messages are allowed.`
+    };
+  }
+
+  const validRoles = ["system", "user", "assistant"];
+
+  const cleaned = [];
+
+  for (const item of messages) {
+    if (!item || typeof item !== "object") {
+      return { error: "Invalid message format." };
+    }
+
+    if (!validRoles.includes(item.role)) {
+      return { error: "Invalid message role." };
+    }
+
+    if (typeof item.content !== "string") {
+      return { error: "Message content must be text." };
+    }
+
+    const content = item.content.trim();
+
+    if (!content) {
+      continue;
+    }
+
+    if (content.length > CONFIG.MAX_MESSAGE_LENGTH) {
+      return {
+        error: "A message is too long."
+      };
+    }
+
+    cleaned.push({
+      role: item.role,
+      content
+    });
+  }
+
+  if (!cleaned.some(item => item.role === "user")) {
+    return {
+      error: "At least one user message is required."
+    };
+  }
+
+  return { messages: cleaned };
 }
 
 export default {
   async fetch(request, env) {
-    const allowedOrigin = (env.ALLOWED_ORIGIN || "").trim();
-    const requestOrigin = request.headers.get("Origin") || "";
-
-    if (!allowedOrigin) {
-      return json({ error: "Worker setup incomplete: ALLOWED_ORIGIN is not configured." }, 503, requestOrigin);
-    }
-    if (requestOrigin !== allowedOrigin) {
-      return json({ error: "This website origin is not allowed." }, 403, allowedOrigin);
-    }
-
-    if (request.method === "OPTIONS") {
-      return new Response(null, { status: 204, headers: corsHeaders(allowedOrigin) });
-    }
-    if (request.method !== "POST") {
-      return json({ error: "Use POST for chat requests." }, 405, allowedOrigin);
-    }
-    if (!env.AI || typeof env.AI.run !== "function") {
-      return json({ error: "Workers AI binding named AI is missing." }, 503, allowedOrigin);
-    }
-
-    // Best-effort per-IP throttle: 12 requests per minute per active Worker isolate.
-    const ip = request.headers.get("CF-Connecting-IP") || "unknown";
-    const now = Date.now();
-    const recent = (recentRequests.get(ip) || []).filter((stamp) => now - stamp < 60_000);
-    if (recent.length >= 12) {
-      return json({ error: "Temporary request limit reached. Please wait one minute." }, 429, allowedOrigin);
-    }
-    recent.push(now);
-    recentRequests.set(ip, recent);
-    if (recentRequests.size > 5000) recentRequests.clear();
-
-    const contentLength = Number(request.headers.get("Content-Length") || "0");
-    if (contentLength > MAX_BODY_CHARS) {
-      return json({ error: "Message payload is too large." }, 413, allowedOrigin);
-    }
-
-    let body;
-    try {
-      const raw = await request.text();
-      if (raw.length > MAX_BODY_CHARS) return json({ error: "Message payload is too large." }, 413, allowedOrigin);
-      body = JSON.parse(raw);
-    } catch {
-      return json({ error: "Request body must be valid JSON." }, 400, allowedOrigin);
-    }
-
-    if (!body || !Array.isArray(body.messages) || body.messages.length === 0 || body.messages.length > MAX_MESSAGES) {
-      return json({ error: "Send between 1 and 12 conversation messages." }, 400, allowedOrigin);
-    }
-
-    const messages = [];
-    for (const item of body.messages) {
-      if (!item || !["user", "assistant"].includes(item.role) || typeof item.content !== "string") {
-        return json({ error: "Each message needs a valid role and text content." }, 400, allowedOrigin);
-      }
-      const content = item.content.trim();
-      if (!content || content.length > MAX_MESSAGE_CHARS) {
-        return json({ error: "Each message must contain 1 to 500 characters." }, 400, allowedOrigin);
-      }
-      messages.push({ role: item.role, content });
-    }
-
-    const system = {
-      role: "system",
-      content: "You are NZ, a helpful, calm, professional personal AI assistant. Reply in the language the user uses. Understand English, Bangla (বাংলা), and common Banglish where possible. Be clear and age-appropriate. Do not request passwords, API keys, precise home addresses, or other sensitive personal information. If uncertain, say so. Keep answers useful and reasonably concise."
-    };
+    const origin = request.headers.get("Origin");
 
     try {
-      const result = await env.AI.run(MODEL, {
-        messages: [system, ...messages],
-        max_tokens: 500,
-        temperature: 0.6
-      });
-      const reply = extractAIText(data);
-        (typeof result?.output_text === "string" ? result.output_text : "");
-      if (!reply.trim()) {
-        return json({ error: "The model returned no text. Please try again." }, 502, allowedOrigin);
+      // 1. Check website origin.
+      if (
+        origin &&
+        !CONFIG.ALLOWED_ORIGINS.includes(origin)
+      ) {
+        return json({
+          success: false,
+          error: "Website origin is not authorized."
+        }, 403);
       }
-      return json({ reply: reply.trim() }, 200, allowedOrigin);
+
+      // 2. Handle CORS preflight before other request handling.
+      if (request.method === "OPTIONS") {
+        if (!origin) {
+          return new Response(null, { status: 204 });
+        }
+
+        return new Response(null, {
+          status: 204,
+          headers: {
+            "Access-Control-Allow-Origin": origin,
+            "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+            "Access-Control-Allow-Headers": "Content-Type",
+            "Access-Control-Max-Age": "86400",
+            "Vary": "Origin"
+          }
+        });
+      }
+
+      // 3. Health check.
+      if (request.method === "GET") {
+        return json({
+          success: true,
+          project: CONFIG.PROJECT,
+          version: CONFIG.VERSION,
+          status: "online",
+          model: CONFIG.MODEL,
+          aiBinding: Boolean(env.AI)
+        }, 200, origin);
+      }
+
+      // 4. Only POST is accepted for chat.
+      if (request.method !== "POST") {
+        return json({
+          success: false,
+          error: "Method not allowed."
+        }, 405, origin);
+      }
+
+      // 5. Confirm AI binding exists.
+      if (!env.AI || typeof env.AI.run !== "function") {
+        console.error("Workers AI binding is missing.");
+
+        return json({
+          success: false,
+          error: "Workers AI binding is not configured."
+        }, 500, origin);
+      }
+
+      // 6. Check request size.
+      const contentLength = Number(
+        request.headers.get("Content-Length") || 0
+      );
+
+      if (contentLength > CONFIG.MAX_REQUEST_SIZE) {
+        return json({
+          success: false,
+          error: "Request is too large."
+        }, 413, origin);
+      }
+
+      // 7. Parse JSON.
+      let body;
+
+      try {
+        body = await request.json();
+      } catch {
+        return json({
+          success: false,
+          error: "Invalid JSON request."
+        }, 400, origin);
+      }
+
+      // 8. Accept either messages[] or a single message/prompt.
+      let incomingMessages = body.messages;
+
+      if (!incomingMessages) {
+        const singleMessage =
+          body.message ?? body.prompt;
+
+        if (typeof singleMessage === "string") {
+          incomingMessages = [
+            {
+              role: "user",
+              content: singleMessage
+            }
+          ];
+        }
+      }
+
+      const validation = validateMessages(incomingMessages);
+
+      if (validation.error) {
+        return json({
+          success: false,
+          error: validation.error
+        }, 400, origin);
+      }
+
+      // 9. Run GLM 4.7 Flash through the native AI binding.
+      const result = await env.AI.run(
+        CONFIG.MODEL,
+        {
+          messages: validation.messages
+        }
+      );
+
+      // 10. Extract the assistant response.
+      const answer = extractText(result);
+
+      if (!answer) {
+        console.error(
+          "AI returned an empty or unrecognized response."
+        );
+
+        return json({
+          success: false,
+          error: "The AI returned an empty response."
+        }, 502, origin);
+      }
+
+      // 11. Return compatible response fields.
+      return json({
+        success: true,
+        response: answer,
+        reply: answer,
+        text: answer,
+        project: CONFIG.PROJECT,
+        model: CONFIG.MODEL
+      }, 200, origin);
+
     } catch (error) {
-      console.error("Workers AI error:", error);
-      return json({ error: "AI capacity or model error. Try again later; your local commands still work." }, 503, allowedOrigin);
+      console.error("PROJECT NZ Worker error:", error);
+
+      return json({
+        success: false,
+        error: "The AI service could not process your request.",
+        details: error instanceof Error
+          ? error.message
+          : "Unknown server error."
+      }, 500, origin);
     }
   }
 };
+        
