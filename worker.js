@@ -280,38 +280,40 @@ export default {
         }, 400, origin);
       }
 
-      // 9. Run GPT-6.2-Sol through Cloudflare AI binding.
-      const result = await env.AI.run(
+     
+      // 9. Run GLM-4.7-Flash with native streaming.
+      const stream = await env.AI.run(
         CONFIG.MODEL,
         {
-          messages: validation.messages
+          messages: validation.messages,
+          stream: true
         }
       );
 
-      // 10. Extract the assistant response.
-      const answer = extractText(result);
+      // 10. Return the native Server-Sent Events stream.
+      const headers = {
+        "Content-Type": "text/event-stream; charset=utf-8",
+        "Cache-Control": "no-cache, no-transform",
+        "X-Content-Type-Options": "nosniff"
+      };
 
-      if (!answer) {
-        console.error(
-          "GPT-6.2-Sol returned an empty or unrecognized response."
-        );
-
-        return json({
-          success: false,
-          error: "The AI returned an empty response."
-        }, 502, origin);
+      if (
+        origin &&
+        CONFIG.ALLOWED_ORIGINS.includes(origin)
+      ) {
+        headers["Access-Control-Allow-Origin"] = origin;
+        headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS";
+        headers["Access-Control-Allow-Headers"] = "Content-Type";
+        headers["Access-Control-Max-Age"] = "86400";
+        headers["Vary"] = "Origin";
       }
 
-      // 11. Return frontend-compatible response fields.
-      return json({
-        success: true,
-        response: answer,
-        reply: answer,
-        text: answer,
-        project: CONFIG.PROJECT,
-        model: CONFIG.MODEL
-      }, 200, origin);
-
+      // 11. Send the streaming response.
+      return new Response(stream, {
+        status: 200,
+        headers
+      });
+      
     } catch (error) {
       console.error(
         "PROJECT NZ Worker error:",
