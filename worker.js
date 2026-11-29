@@ -255,7 +255,7 @@ export default {
       }
 
       // 9. Run GLM 4.7 Flash through the native AI binding.
-      const result = await env.AI.run(
+      const result = await env.AI.stream(
         CONFIG.MODEL,
         {
           messages: validation.messages
@@ -263,7 +263,7 @@ export default {
       );
 
       // 10. Extract the assistant response.
-      const answer = extractText(result);
+      return new Response (stream;
 
       if (!answer) {
         console.error(
