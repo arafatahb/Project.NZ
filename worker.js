@@ -20,7 +20,7 @@ const CONFIG = {
   ],
 
   // GPT-6.2-Sol model
-  MODEL: "@cf/openai/gpt-oss-20b",
+  MODEL: "@cf/zai-org/glm-4.7-flash",
 
   MAX_MESSAGES: 30,
   MAX_MESSAGE_LENGTH: 12000,
