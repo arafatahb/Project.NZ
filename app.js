@@ -1,8 +1,13 @@
 /**
  * PROJECT NZ — FRONTEND APPLICATION
- * Build: 0.5.0
- * Feature: Conversation Memory + AI Streaming
- * AI Model: @cf/zai-org/glm-4.7-flash
+ * Build: 0.6.0
+ * Features:
+ * - Shared Global Conversation Memory
+ * - Multiple Saved Conversations
+ * - Automatic Chat Titles
+ * - New Chat / Open Old Chat
+ * - Delete Specific Chat + Its Memory
+ * - Live AI Streaming
  */
 
 const $ = (selector) => document.querySelector(selector);
@@ -12,37 +17,58 @@ const chatForm = $("#chatForm");
 const chatInput = $("#chatInput");
 const menu = $("#sideMenu");
 const menuBtn = $("#menuBtn");
+
 const chatSection = $("#chatSection");
 const aboutSection = $("#aboutSection");
+const historySection = $("#historySection");
+const historyList = $("#historyList");
 
 const AI_ENDPOINT = String(
   window.NZ_CONFIG?.AI_ENDPOINT ||
   "https://nz-ai-gateway.arafathossainur.workers.dev"
 ).trim();
 
-const NZ_CONFIG = {
-  AI_ENDPOINT
-};
+const NZ_CONFIG = { AI_ENDPOINT };
 
 // ==========================================
-// 1. CONVERSATION MEMORY
+// 1. STORAGE CONFIGURATION
 // ==========================================
 
-let conversationMessages = [];
+const CHAT_HISTORY_KEY = "nz_chat_history";
+const ACTIVE_CHAT_KEY = "nz_active_chat_id";
+const GLOBAL_MEMORY_KEY = "nz_conversation_memory";
+const LEGACY_CHAT_KEY = "nz_part1_chat";
 
 const MAX_HISTORY_MESSAGES = 20;
+const MAX_SAVED_CHATS = 50;
+const MAX_CHAT_MESSAGES = 60;
+
+let conversationMessages = [];
+let chatHistory = [];
+let activeChatId = null;
+let isSending = false;
 
 const NZ_SYSTEM_PROMPT = {
   role: "system",
   content:
     "You are NZ, an intelligent assistant developed by Arafat. " +
-    "Remember the conversation context provided in the messages " +
-    "and use it to answer follow-up questions accurately."
+    "You have access to shared conversation memory from the user's " +
+    "other conversations. Use relevant information from that memory " +
+    "to answer accurately. Remember the conversation context provided."
 };
 
 // ==========================================
-// 2. TIME LABEL
+// 2. CHAT UTILITIES
 // ==========================================
+
+function createChatId() {
+  return (
+    "chat_" +
+    Date.now().toString(36) +
+    "_" +
+    Math.random().toString(36).slice(2, 9)
+  );
+}
 
 function nowLabel() {
   return new Date().toLocaleTimeString([], {
@@ -51,8 +77,115 @@ function nowLabel() {
   });
 }
 
+function createNewChat() {
+  const chat = {
+    id: createChatId(),
+    title: "New conversation",
+    messages: [],
+    createdAt: Date.now(),
+    updatedAt: Date.now()
+  };
+
+  chatHistory.unshift(chat);
+
+  activeChatId = chat.id;
+
+  saveChatHistory();
+  saveActiveChat();
+
+  return chat;
+}
+
+function getActiveChat() {
+  return chatHistory.find(
+    (chat) => chat.id === activeChatId
+  ) || null;
+}
+
+function saveActiveChat() {
+  try {
+    localStorage.setItem(
+      ACTIVE_CHAT_KEY,
+      activeChatId || ""
+    );
+  } catch (error) {
+    console.warn("Could not save active chat:", error);
+  }
+}
+
 // ==========================================
-// 3. ADD CHAT MESSAGE
+// 3. SAVE DATA
+// ==========================================
+
+function saveChatHistory() {
+  try {
+    chatHistory = chatHistory
+      .slice(0, MAX_SAVED_CHATS);
+
+    localStorage.setItem(
+      CHAT_HISTORY_KEY,
+      JSON.stringify(chatHistory)
+    );
+
+  } catch (error) {
+    console.warn("Could not save chat history:", error);
+  }
+}
+
+function saveGlobalMemory() {
+  try {
+    localStorage.setItem(
+      GLOBAL_MEMORY_KEY,
+      JSON.stringify(conversationMessages)
+    );
+  } catch (error) {
+    console.warn("Could not save global memory:", error);
+  }
+}
+
+function saveConversation() {
+  const chat = getActiveChat();
+
+  if (!chat) {
+    return;
+  }
+
+  const entries = [
+    ...chatLog.querySelectorAll(".message")
+  ].map((node) => ({
+    role: node.classList.contains("user-message")
+      ? "user"
+      : "assistant",
+
+    text: node.querySelector("p")?.textContent || ""
+  }));
+
+  chat.messages = entries.slice(-MAX_CHAT_MESSAGES);
+  chat.updatedAt = Date.now();
+
+  const firstUserMessage = chat.messages.find(
+    (item) => item.role === "user"
+  );
+
+  if (
+    firstUserMessage &&
+    chat.title === "New conversation"
+  ) {
+    chat.title =
+      firstUserMessage.text.trim().slice(0, 42) +
+      (
+        firstUserMessage.text.trim().length > 42
+          ? "…"
+          : ""
+      );
+  }
+
+  saveChatHistory();
+  saveGlobalMemory();
+}
+
+// ==========================================
+// 4. RENDER CHAT MESSAGES
 // ==========================================
 
 function addMessage(role, text, save = true) {
@@ -74,9 +207,7 @@ function addMessage(role, text, save = true) {
   name.textContent =
     role === "user"
       ? "YOU"
-      : AI_ENDPOINT
-        ? "NZ · AI ASSISTANT"
-        : "NZ · LOCAL ASSISTANT";
+      : "NZ · AI ASSISTANT";
 
   const paragraph = document.createElement("p");
   paragraph.textContent = text;
@@ -88,6 +219,7 @@ function addMessage(role, text, save = true) {
   article.append(avatar, content);
 
   chatLog.append(article);
+
   chatLog.scrollTop = chatLog.scrollHeight;
 
   if (save) {
@@ -97,8 +229,62 @@ function addMessage(role, text, save = true) {
   return article;
 }
 
+function renderChat(chat) {
+  chatLog.replaceChildren();
+
+  if (!chat) {
+    return;
+  }
+
+  chat.messages.forEach((item) => {
+    if (
+      item &&
+      ["user", "assistant"].includes(item.role) &&
+      typeof item.text === "string"
+    ) {
+      addMessage(item.role, item.text, false);
+    }
+  });
+
+  chatLog.scrollTop = chatLog.scrollHeight;
+}
+
 // ==========================================
-// 4. LOCAL COMMANDS
+// 5. GLOBAL MEMORY MANAGEMENT
+// ==========================================
+
+function addToGlobalMemory(chatId, userMessage, assistantMessage) {
+  conversationMessages.push(
+    {
+      role: "user",
+      content: userMessage,
+      chatId
+    },
+    {
+      role: "assistant",
+      content: assistantMessage,
+      chatId
+    }
+  );
+
+  conversationMessages = conversationMessages.slice(
+    -MAX_HISTORY_MESSAGES
+  );
+
+  saveGlobalMemory();
+}
+
+function deleteChatMemory(chatId) {
+  // Remove only memory belonging to this chat.
+  conversationMessages = conversationMessages.filter(
+    (item) => item.chatId !== chatId
+  );
+
+  saveGlobalMemory();
+}
+
+// ==========================================
+// 6. LOCAL COMMANDS
 // ==========================================
 
 function getLocalReply(message) {
@@ -119,12 +305,12 @@ function getLocalReply(message) {
 
   if (q.includes("system status") || q === "status") {
     return (
-      "PROJECT NZ build 0.5.0\n" +
+      "PROJECT NZ build 0.6.0\n" +
       "Interface: operational\n" +
       `Mode: ${AI_ENDPOINT && navigator.onLine ? "AI gateway configured" : "local mode"}\n` +
       `Network: ${navigator.onLine ? "online" : "offline"}\n` +
-      "Saved chat: browser local storage\n" +
-      `AI endpoint: ${AI_ENDPOINT ? "configured" : "not configured"}\n` +
+      "Chat history: enabled\n" +
+      "Global memory: enabled\n" +
       "Offline commands: available"
     );
   }
@@ -187,66 +373,14 @@ function isLocalCommand(message) {
 }
 
 // ==========================================
-// 5. SAVE CHAT + MEMORY
+// 7. RESTORE SAVED DATA + LEGACY MIGRATION
 // ==========================================
 
-function saveConversation() {
-  const entries = [
-    ...chatLog.querySelectorAll(".message")
-  ].map((node) => ({
-    role: node.classList.contains("user-message")
-      ? "user"
-      : "assistant",
-
-    text: node.querySelector("p")?.textContent || ""
-  }));
-
+function loadConversationData() {
   try {
-    // Save visible chat history.
-    localStorage.setItem(
-      "nz_part1_chat",
-      JSON.stringify(entries.slice(-60))
-    );
-
-    // Save AI conversation memory separately.
-    localStorage.setItem(
-      "nz_conversation_memory",
-      JSON.stringify(conversationMessages)
-    );
-
-  } catch (error) {
-    console.warn("Could not save chat locally:", error);
-  }
-}
-
-// ==========================================
-// 6. RESTORE CHAT + MEMORY
-// ==========================================
-
-function loadConversation() {
-  try {
-    // Restore visible chat history.
-    const saved = JSON.parse(
-      localStorage.getItem("nz_part1_chat") || "[]"
-    );
-
-    if (Array.isArray(saved)) {
-      chatLog.replaceChildren();
-
-      saved.forEach((item) => {
-        if (
-          item &&
-          ["user", "assistant"].includes(item.role) &&
-          typeof item.text === "string"
-        ) {
-          addMessage(item.role, item.text, false);
-        }
-      });
-    }
-
-    // Restore AI conversation memory.
+    // Restore global memory.
     const savedMemory = JSON.parse(
-      localStorage.getItem("nz_conversation_memory") || "[]"
+      localStorage.getItem(GLOBAL_MEMORY_KEY) || "[]"
     );
 
     if (Array.isArray(savedMemory)) {
@@ -256,24 +390,112 @@ function loadConversation() {
           ["user", "assistant"].includes(item.role) &&
           typeof item.content === "string" &&
           item.content.trim()
-        )
-        .slice(-MAX_HISTORY_MESSAGES);
+        );
     }
 
-    chatLog.scrollTop = chatLog.scrollHeight;
-
-  } catch (error) {
-    console.warn(
-      "Saved conversation could not be loaded:",
-      error
+    // Restore saved chat history.
+    const savedChats = JSON.parse(
+      localStorage.getItem(CHAT_HISTORY_KEY) || "null"
     );
 
+    if (Array.isArray(savedChats)) {
+      chatHistory = savedChats.filter((chat) =>
+        chat &&
+        typeof chat.id === "string" &&
+        Array.isArray(chat.messages)
+      );
+    }
+
+    // Migrate the previous single-chat version.
+    if (chatHistory.length === 0) {
+      const legacyMessages = JSON.parse(
+        localStorage.getItem(LEGACY_CHAT_KEY) || "[]"
+      );
+
+      const migratedChat = {
+        id: createChatId(),
+        title: "Previous conversation",
+        messages: [],
+        createdAt: Date.now(),
+        updatedAt: Date.now()
+      };
+
+      if (Array.isArray(legacyMessages)) {
+        migratedChat.messages = legacyMessages
+          .filter((item) =>
+            item &&
+            ["user", "assistant"].includes(item.role) &&
+            typeof item.text === "string"
+          )
+          .slice(-MAX_CHAT_MESSAGES);
+      }
+
+      const firstUserMessage = migratedChat.messages.find(
+        (item) => item.role === "user"
+      );
+
+      if (firstUserMessage) {
+        const title = firstUserMessage.text.trim();
+
+        migratedChat.title =
+          title.slice(0, 42) +
+          (title.length > 42 ? "…" : "");
+      }
+
+      chatHistory.push(migratedChat);
+
+      // Assign old memory to the migrated conversation.
+      conversationMessages = conversationMessages.map(
+        (item) => ({
+          ...item,
+          chatId: migratedChat.id
+        })
+      );
+
+      localStorage.removeItem(LEGACY_CHAT_KEY);
+
+      saveGlobalMemory();
+      saveChatHistory();
+
+      activeChatId = migratedChat.id;
+    }
+
+    // Restore the previously active chat.
+    if (!activeChatId) {
+      const storedActiveId = localStorage.getItem(
+        ACTIVE_CHAT_KEY
+      );
+
+      const activeExists = chatHistory.some(
+        (chat) => chat.id === storedActiveId
+      );
+
+      activeChatId = activeExists
+        ? storedActiveId
+        : chatHistory[0]?.id || null;
+    }
+
+    if (!getActiveChat()) {
+      createNewChat();
+    }
+
+    saveActiveChat();
+
+    renderChat(getActiveChat());
+
+  } catch (error) {
+    console.error("Conversation restoration failed:", error);
+
     conversationMessages = [];
+    chatHistory = [];
+
+    createNewChat();
+    renderChat(getActiveChat());
   }
 }
 
 // ==========================================
-// 7. EXTRACT STREAMING TEXT
+// 8. EXTRACT STREAMING TEXT
 // ==========================================
 
 function extractStreamText(data) {
@@ -297,7 +519,6 @@ function extractStreamText(data) {
       .join("");
   }
 
-  // Compatibility with alternative text chunk formats.
   if (typeof data.response === "string") {
     return data.response;
   }
@@ -310,13 +531,22 @@ function extractStreamText(data) {
 }
 
 // ==========================================
-// 8. STREAMING AI REQUEST
+// 9. AI STREAMING REQUEST
 // ==========================================
 
-async function askNZ(message, onChunk) {
+async function askNZ(message, chatId, onChunk) {
+  // All chats share the same global memory.
+  // Internal chatId is not sent to the AI gateway.
+  const sharedMessages = conversationMessages
+    .slice(-MAX_HISTORY_MESSAGES)
+    .map((item) => ({
+      role: item.role,
+      content: item.content
+    }));
+
   const messages = [
     NZ_SYSTEM_PROMPT,
-    ...conversationMessages.slice(-MAX_HISTORY_MESSAGES),
+    ...sharedMessages,
     {
       role: "user",
       content: message
@@ -339,7 +569,6 @@ async function askNZ(message, onChunk) {
     }
   );
 
-  // Handle server errors before reading the stream.
   if (!response.ok) {
     let errorMessage = `Gateway error: ${response.status}`;
 
@@ -350,7 +579,7 @@ async function askNZ(message, onChunk) {
         errorMessage = errorData.error;
       }
     } catch {
-      // Keep the default error message.
+      // Keep default error.
     }
 
     throw new Error(errorMessage);
@@ -433,7 +662,6 @@ async function askNZ(message, onChunk) {
 
       const lines = buffer.split(/\r?\n/);
 
-      // Keep the unfinished line for the next chunk.
       buffer = lines.pop() || "";
 
       for (const line of lines) {
@@ -445,7 +673,6 @@ async function askNZ(message, onChunk) {
       }
     }
 
-    // Process any remaining bytes and final line.
     buffer += decoder.decode();
 
     if (buffer.trim()) {
@@ -468,49 +695,62 @@ async function askNZ(message, onChunk) {
     );
   }
 
-  // Save both sides only after successful completion.
-  conversationMessages.push(
-    {
-      role: "user",
-      content: message
-    },
-    {
-      role: "assistant",
-      content: fullReply
-    }
+  // Save memory only if this chat still exists.
+  const chatStillExists = chatHistory.some(
+    (chat) => chat.id === chatId
   );
 
-  conversationMessages = conversationMessages.slice(
-    -MAX_HISTORY_MESSAGES
-  );
+  if (chatStillExists) {
+    addToGlobalMemory(chatId, message, fullReply);
+  }
 
   return fullReply;
 }
 
 // ==========================================
-// 9. SEND MESSAGE
+// 10. SEND MESSAGE
 // ==========================================
 
 async function sendMessage(text) {
   const clean = text.trim().slice(0, 500);
 
-  if (!clean) {
+  if (!clean || isSending) {
     return;
+  }
+
+  const chat = getActiveChat();
+
+  if (!chat) {
+    return;
+  }
+
+  const sendingChatId = chat.id;
+
+  isSending = true;
+
+  if (chatInput) {
+    chatInput.disabled = true;
   }
 
   addMessage("user", clean);
 
-  // Keep local commands available offline.
   if (
     !AI_ENDPOINT ||
     !navigator.onLine ||
     isLocalCommand(clean)
   ) {
     addMessage("assistant", getLocalReply(clean));
+
+    isSending = false;
+
+    if (chatInput) {
+      chatInput.disabled = false;
+      chatInput.focus();
+    }
+
     return;
   }
 
-  // Create the pending assistant message.
   const pending = addMessage(
     "assistant",
     "Thinking…",
@@ -522,18 +762,20 @@ async function sendMessage(text) {
   let receivedFirstChunk = false;
 
   try {
-    const reply = await askNZ(clean, (chunk) => {
-      // Remove the typing indicator on first chunk.
-      if (!receivedFirstChunk) {
-        paragraph.textContent = "";
-        receivedFirstChunk = true;
+    const reply = await askNZ(
+      clean,
+      sendingChatId,
+      (chunk) => {
+        if (!receivedFirstChunk) {
+          paragraph.textContent = "";
+          receivedFirstChunk = true;
+        }
+
+        paragraph.textContent += chunk;
+
+        chatLog.scrollTop = chatLog.scrollHeight;
       }
-
-      // Display each incoming chunk immediately.
-      paragraph.textContent += chunk;
-
-      chatLog.scrollTop = chatLog.scrollHeight;
-    });
+    );
 
     paragraph.textContent = reply;
 
@@ -545,31 +787,43 @@ async function sendMessage(text) {
       (error.message ||
         "Please check your connection and Worker configuration.") +
       "\n\nYour local commands remain available.";
-
   }
 
-  saveConversation();
+  // Save only if the original chat still exists.
+  if (
+    chatHistory.some((item) => item.id === sendingChatId) &&
+    activeChatId === sendingChatId
+  ) {
+    saveConversation();
+  }
+
+  isSending = false;
+
+  if (chatInput) {
+    chatInput.disabled = false;
+    chatInput.focus();
+  }
+
   chatLog.scrollTop = chatLog.scrollHeight;
 }
 
 // ==========================================
-// 10. CHAT FORM
+// 11. CHAT FORM + PROMPT CHIPS
 // ==========================================
 
 chatForm.addEventListener("submit", (event) => {
   event.preventDefault();
 
+  if (isSending) {
+    return;
+  }
+
   const message = chatInput.value;
 
   chatInput.value = "";
-  chatInput.focus();
 
   sendMessage(message);
 });
-
-// ==========================================
-// 11. PROMPT CHIPS
-// ==========================================
 
 document.querySelectorAll(".prompt-chip").forEach((button) => {
   button.addEventListener("click", () => {
@@ -578,200 +832,104 @@ document.querySelectorAll(".prompt-chip").forEach((button) => {
 });
 
 // ==========================================
-// 12. NAVIGATION
+// 12. CHAT HISTORY INTERFACE
 // ==========================================
 
-function showView(view) {
-  const showAbout = view === "about";
-
-  aboutSection.hidden = !showAbout;
-  chatSection.hidden = showAbout;
-
-  if (view === "chat") {
-    chatSection.hidden = false;
-
-    chatSection.scrollIntoView({
-      behavior: "smooth",
-      block: "start"
-    });
-
-    chatInput.focus();
-
-  } else if (showAbout) {
-    aboutSection.scrollIntoView({
-      behavior: "smooth",
-      block: "start"
-    });
-
-  } else {
-    window.scrollTo({
-      top: 0,
-      behavior: "smooth"
-    });
-  }
-
-  menu.hidden = true;
-  menuBtn.setAttribute("aria-expanded", "false");
-}
-
-$("#startChatBtn").addEventListener("click", () => {
-  showView("chat");
-});
-
-$("#aboutBtn").addEventListener("click", () => {
-  showView("about");
-});
-
-$("#backHomeBtn").addEventListener("click", () => {
-  showView("home");
-});
-
-menuBtn.addEventListener("click", () => {
-  menu.hidden = !menu.hidden;
-
-  menuBtn.setAttribute(
-    "aria-expanded",
-    String(!menu.hidden)
-  );
-});
-
-menu.querySelectorAll("[data-view]").forEach((button) => {
-  button.addEventListener("click", () => {
-    showView(button.dataset.view);
-  });
-});
-
-// ==========================================
-// 13. CLEAR CHAT
-// IMPORTANT: MEMORY MUST REMAIN
-// ==========================================
-
-$("#clearChatBtn").addEventListener("click", () => {
-  if (
-    !confirm(
-      "Clear the saved PROJECT NZ conversation on this browser?"
-    )
-  ) {
+function renderChatHistory() {
+  if (!historyList) {
     return;
   }
 
-  // Remove visible chat only.
-  localStorage.removeItem("nz_part1_chat");
+  historyList.replaceChildren();
 
-  // DO NOT remove nz_conversation_memory.
-  // DO NOT reset conversationMessages.
+  if (chatHistory.length === 0) {
+    const empty = document.createElement("p");
 
-  chatLog.replaceChildren();
+    empty.className = "history-empty";
+    empty.textContent = "No saved conversations yet.";
 
-  addMessage(
-    "assistant",
-    "Conversation cleared. NZ local interface is ready."
-  );
-
-  menu.hidden = true;
-
-  menuBtn.setAttribute(
-    "aria-expanded",
-    "false"
-  );
-});
-
-// ==========================================
-// 14. NETWORK STATUS
-// ==========================================
-
-function updateNetworkState() {
-  const networkState = $("#networkState");
-
-  if (networkState) {
-    networkState.textContent =
-      navigator.onLine ? "Online" : "Offline";
+    historyList.append(empty);
+    return;
   }
 
-  const mode = $("#connectionMode");
+  chatHistory.forEach((chat) => {
+    const item = document.createElement("div");
+    item.className = "history-item";
 
-  if (mode) {
-    mode.textContent =
-      AI_ENDPOINT && navigator.onLine
-        ? "AI READY"
-        : "LOCAL MODE";
-  }
-}
+    const info = document.createElement("div");
+    info.className = "history-info";
 
-window.addEventListener("online", updateNetworkState);
-window.addEventListener("offline", updateNetworkState);
+    const title = document.createElement("span");
+    title.className = "history-title";
+    title.textContent = chat.title || "New conversation";
 
-updateNetworkState();
+    const date = document.createElement("span");
+    date.className = "history-date";
 
-// ==========================================
-// 15. RESTORE SAVED CONVERSATION
-// ==========================================
+    date.textContent = new Date(
+      chat.updatedAt || chat.createdAt
+    ).toLocaleString();
 
-loadConversation();
+    info.append(title, date);
 
-// ==========================================
-// 16. PWA INSTALLATION
-// ==========================================
+    info.addEventListener("click", () => {
+      openChat(chat.id);
+    });
 
-let deferredInstallPrompt = null;
+    const actions = document.createElement("div");
+    actions.className = "history-actions";
 
-const installBtn = $("#installBtn");
+    const openButton = document.createElement("button");
+    openButton.type = "button";
+    openButton.textContent = "Open";
 
-window.addEventListener("beforeinstallprompt", (event) => {
-  event.preventDefault();
+    openButton.addEventListener("click", () => {
+      openChat(chat.id);
+    });
 
-  deferredInstallPrompt = event;
+    const deleteButton = document.createElement("button");
+    deleteButton.type = "button";
+    deleteButton.textContent = "Delete";
+    deleteButton.className = "history-delete";
 
-  if (installBtn) {
-    installBtn.hidden = false;
-  }
-});
+    deleteButton.addEventListener("click", () => {
+      deleteChat(chat.id);
+    });
 
-if (installBtn) {
-  installBtn.addEventListener("click", async () => {
-    if (!deferredInstallPrompt) {
-      return;
-    }
+    actions.append(openButton, deleteButton);
+    item.append(info, actions);
 
-    deferredInstallPrompt.prompt();
-
-    await deferredInstallPrompt.userChoice;
-
-    deferredInstallPrompt = null;
-    installBtn.hidden = true;
+    historyList.append(item);
   });
 }
 
-window.addEventListener("appinstalled", () => {
-  if (installBtn) {
-    installBtn.hidden = true;
+// ==========================================
+// 13. OPEN OLD CHAT
+// ==========================================
+
+function openChat(chatId) {
+  if (isSending) {
+    alert("Please wait until the current response finishes.");
+    return;
   }
 
-  addMessage(
-    "assistant",
-    "PROJECT NZ has been installed on this device."
+  const chat = chatHistory.find(
+    (item) => item.id === chatId
   );
-});
+
+  if (!chat) {
+    return;
+  }
+
+  activeChatId = chat.id;
+
+  saveActiveChat();
+
+  renderChat(chat);
+
+  showView("chat");
+}
 
 // ==========================================
-// 17. SERVICE WORKER
-// ==========================================
-
-if (
-  "serviceWorker" in navigator &&
-  (
-    location.protocol === "https:" ||
-    location.hostname === "localhost"
-  )
-) {
-  window.addEventListener("load", () => {
-    navigator.serviceWorker
-      .register("./sw.js")
-      .catch((error) => {
-        console.error(
-          "Service worker registration failed:",
-          error
-        );
-      });
-  });
-                          }
+// 14. NEW CHAT
+// ==========
