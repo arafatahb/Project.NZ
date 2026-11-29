@@ -80,13 +80,26 @@ function isLocalCommand(message) {
     q.includes("today's date") || q.includes("todays date");
 }
 
+
 function saveConversation() {
   const entries = [...chatLog.querySelectorAll(".message")].map((node) => ({
     role: node.classList.contains("user-message") ? "user" : "assistant",
     text: node.querySelector("p")?.textContent || ""
   }));
+
   try {
-    localStorage.setItem("nz_part1_chat", JSON.stringify(entries.slice(-60)));
+    // Save visible chat history.
+    localStorage.setItem(
+      "nz_part1_chat",
+      JSON.stringify(entries.slice(-60))
+    );
+
+    // Save AI conversation memory separately.
+    localStorage.setItem(
+      "nz_conversation_memory",
+      JSON.stringify(conversationMessages)
+    );
+
   } catch (error) {
     console.warn("Could not save chat locally:", error);
   }
@@ -94,19 +107,52 @@ function saveConversation() {
 
 function loadConversation() {
   try {
-    const saved = JSON.parse(localStorage.getItem("nz_part1_chat") || "[]");
-    if (!Array.isArray(saved) || saved.length === 0) return;
-    chatLog.replaceChildren();
-    saved.forEach((item) => {
-      if (item && ["user", "assistant"].includes(item.role) && typeof item.text === "string") {
-        addMessage(item.role, item.text, false);
-      }
-    });
+    // Restore visible chat history.
+    const saved = JSON.parse(
+      localStorage.getItem("nz_part1_chat") || "[]"
+    );
+
+    if (Array.isArray(saved)) {
+      chatLog.replaceChildren();
+
+      saved.forEach((item) => {
+        if (
+          item &&
+          ["user", "assistant"].includes(item.role) &&
+          typeof item.text === "string"
+        ) {
+          addMessage(item.role, item.text, false);
+        }
+      });
+    }
+
+    // Restore AI conversation memory.
+    const savedMemory = JSON.parse(
+      localStorage.getItem("nz_conversation_memory") || "[]"
+    );
+
+    if (Array.isArray(savedMemory)) {
+      conversationMessages = savedMemory
+        .filter((item) =>
+          item &&
+          ["user", "assistant"].includes(item.role) &&
+          typeof item.content === "string" &&
+          item.content.trim()
+        )
+        .slice(-MAX_HISTORY_MESSAGES);
+    }
+
+    chatLog.scrollTop = chatLog.scrollHeight;
+
   } catch (error) {
-    console.warn("Saved conversation could not be loaded:", error);
+    console.warn(
+      "Saved conversation could not be loaded:",
+      error
+    );
+
+    conversationMessages = [];
   }
 }
-
 
 const NZ_CONFIG = {
   AI_ENDPOINT:
