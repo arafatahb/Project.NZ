@@ -31,6 +31,7 @@
   <button data-view="chat">▤ &nbsp; Assistant chat</button>
   <button id="newChatBtn">＋ &nbsp; New chat</button>
   <button data-view="history">◷ &nbsp; Chat history</button>
+  <button data-view="memory">🧠 &nbsp; Global Memory</button>
   <button data-view="about">ⓘ &nbsp; About this build</button>
   <button id="clearChatBtn">⌫ &nbsp; Clear conversation</button>
 </nav>
@@ -119,6 +120,59 @@
     <p>No saved conversations yet.</p>
   </div>
       </section>
+      
+<!-- ======================================
+     PROJECT NZ — GLOBAL MEMORY DASHBOARD
+====================================== -->
+
+<section id="memorySection" class="about-panel" hidden>
+
+  <div class="section-heading">
+    <div>
+      <p class="eyebrow">SHARED INTELLIGENCE</p>
+      <h2>Global Memory</h2>
+    </div>
+
+    <button id="backFromMemoryBtn" class="secondary-button">
+      Back
+    </button>
+  </div>
+
+  <p class="privacy-note">
+    Manage information NZ remembers across your conversations.
+  </p>
+
+  <div id="memoryStats" class="metric-card">
+    <p>Saved memories</p>
+    <strong id="memoryCount">0</strong>
+    <small>Memory entries stored on this device</small>
+  </div>
+
+  <div class="memory-search">
+    <input
+      id="memorySearch"
+      type="search"
+      placeholder="Search your memories..."
+      autocomplete="off"
+    >
+  </div>
+
+  <div id="memoryList" class="memory-list">
+    <p class="history-empty">Loading memories...</p>
+  </div>
+
+  <div class="memory-controls">
+    <button
+      id="clearGlobalMemoryBtn"
+      class="history-delete"
+      type="button"
+    >
+      Clear all Global Memory
+    </button>
+  </div>
+
+</section>
+      
 
       <section id="aboutSection" class="about-panel" hidden>
         <div class="section-heading"><div><p class="eyebrow">BUILD INFORMATION</p><h2>What works in Part 1</h2></div></div>
