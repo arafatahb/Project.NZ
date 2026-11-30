@@ -1235,3 +1235,8 @@ if (
       });
   });
 }
+console.log("NZ APP JS LOADED");
+
+console.log("Menu button:", menuBtn);
+
+console.log("Menu element:", menu);
