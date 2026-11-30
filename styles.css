@@ -205,3 +205,146 @@ footer { display:flex; justify-content:space-between; gap:12px; padding:20px 4px
     font-size: 11px;
   }
 }
+
+/* ==========================================
+   PROJECT NZ — GLOBAL MEMORY DASHBOARD
+   Part 3.4 — Step 3
+========================================== */
+
+.privacy-note {
+  margin: 12px 0 22px;
+  color: #91a2bd;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+#memoryStats {
+  padding: 20px;
+  margin-bottom: 20px;
+  border: 1px solid rgba(100, 160, 255, 0.2);
+  border-radius: 15px;
+  background: rgba(25, 40, 65, 0.65);
+}
+
+#memoryStats p {
+  margin: 0 0 8px;
+  color: #a8bad5;
+  font-size: 13px;
+}
+
+#memoryStats strong {
+  display: block;
+  color: #eaf2ff;
+  font-size: 32px;
+  font-weight: 700;
+}
+
+#memoryStats small {
+  display: block;
+  margin-top: 5px;
+  color: #899bb6;
+  font-size: 11px;
+}
+
+.memory-search {
+  margin: 18px 0;
+}
+
+#memorySearch {
+  width: 100%;
+  min-height: 46px;
+  padding: 12px 15px;
+  border: 1px solid rgba(130, 160, 210, 0.22);
+  border-radius: 12px;
+  outline: none;
+  background: rgba(20, 30, 48, 0.8);
+  color: #edf3ff;
+  font-size: 14px;
+}
+
+#memorySearch:focus {
+  border-color: rgba(100, 160, 255, 0.7);
+}
+
+#memorySearch::placeholder {
+  color: #788ba8;
+}
+
+.memory-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 18px;
+}
+
+.memory-item {
+  padding: 16px;
+  border: 1px solid rgba(130, 160, 210, 0.17);
+  border-radius: 13px;
+  background: rgba(20, 30, 48, 0.72);
+}
+
+.memory-item-content {
+  color: #e4ecfa;
+  font-size: 13px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.memory-item-meta {
+  margin-top: 10px;
+  color: #8496b2;
+  font-size: 11px;
+}
+
+.memory-item-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 12px;
+}
+
+.memory-item-actions button {
+  padding: 8px 12px;
+  border: 1px solid rgba(255, 120, 135, 0.25);
+  border-radius: 8px;
+  background: rgba(255, 100, 120, 0.07);
+  color: #ff929d;
+  cursor: pointer;
+}
+
+.memory-item-actions button:hover {
+  background: rgba(255, 100, 120, 0.15);
+}
+
+.memory-controls {
+  margin-top: 24px;
+  padding-top: 18px;
+  border-top: 1px solid rgba(130, 160, 210, 0.15);
+}
+
+#clearGlobalMemoryBtn {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid rgba(255, 120, 135, 0.3);
+  border-radius: 10px;
+  background: rgba(255, 100, 120, 0.08);
+  color: #ff929d;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+#clearGlobalMemoryBtn:hover {
+  background: rgba(255, 100, 120, 0.16);
+}
+
+@media (max-width: 480px) {
+  #memoryStats {
+    padding: 16px;
+  }
+
+  .memory-item {
+    padding: 13px;
+  }
+}
+
