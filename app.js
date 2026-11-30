@@ -1060,11 +1060,10 @@ menu.hidden = true;
   });
 }
 
+
 // ==========================================
 // 17. NAVIGATION
 // ==========================================
-
-
 
 function showView(view) {
   const showAbout = view === "about";
@@ -1139,49 +1138,40 @@ function showView(view) {
   );
 }
 
-menu.hidden = true;
-
-menuBtn.setAttribute(
-"aria-expanded",
-"false"
-);
-}
-
-menu.hidden = true;
-
-menuBtn.setAttribute(
-"aria-expanded",
-"false"
-);
-}
-
+// Start Chat
 $("#startChatBtn").addEventListener("click", () => {
-showView("chat");
+  showView("chat");
 });
 
+// About
 $("#aboutBtn").addEventListener("click", () => {
-showView("about");
+  showView("about");
 });
 
+// Back Home
 $("#backHomeBtn").addEventListener("click", () => {
-showView("home");
+  showView("home");
 });
 
+// Chat History
 const chatHistoryBtn = $("#chatHistoryBtn");
 
 if (chatHistoryBtn) {
-chatHistoryBtn.addEventListener("click", () => {
-showView("history");
-});
+  chatHistoryBtn.addEventListener("click", () => {
+    showView("history");
+  });
 }
 
+// Back to Chat
 const backToChatBtn = $("#backToChatBtn");
+
 if (backToChatBtn) {
-backToChatBtn.addEventListener("click", () => {
-showView("chat");
-});
+  backToChatBtn.addEventListener("click", () => {
+    showView("chat");
+  });
 }
 
+// Back from Memory
 const backFromMemoryBtn = $("#backFromMemoryBtn");
 
 if (backFromMemoryBtn) {
@@ -1190,22 +1180,23 @@ if (backFromMemoryBtn) {
   });
 }
 
-
-
+// Menu Button
 menuBtn.addEventListener("click", () => {
-menu.hidden = !menu.hidden;
+  menu.hidden = !menu.hidden;
 
-menuBtn.setAttribute(
-"aria-expanded",
-String(!menu.hidden)
-);
+  menuBtn.setAttribute(
+    "aria-expanded",
+    String(!menu.hidden)
+  );
 });
 
+// Navigation Menu Items
 menu.querySelectorAll("[data-view]").forEach((button) => {
-button.addEventListener("click", () => {
-showView(button.dataset.view);
+  button.addEventListener("click", () => {
+    showView(button.dataset.view);
+  });
 });
-});
+
 // ==========================================
 // 20. PWA INSTALLATION
 // ==========================================
