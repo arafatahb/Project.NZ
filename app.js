@@ -1196,7 +1196,11 @@ menu.querySelectorAll("[data-view]").forEach((button) => {
     showView(button.dataset.view);
   });
 });
+// ==========================================
+// INITIAL VIEW
+// ==========================================
 
+showView("chat");
 // ==========================================
 // 20. PWA INSTALLATION
 // ==========================================
