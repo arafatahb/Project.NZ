@@ -1064,51 +1064,78 @@ menu.hidden = true;
 // 17. NAVIGATION
 // ==========================================
 
+
 function showView(view) {
-const showAbout = view === "about";
-const showHistory = view === "history";
+  const showAbout = view === "about";
+  const showHistory = view === "history";
+  const showMemory = view === "memory";
 
-chatSection.hidden = showAbout || showHistory;
+  const memorySection = $("#memorySection");
 
-if (aboutSection) {
-aboutSection.hidden = !showAbout;
-}
+  chatSection.hidden =
+    showAbout || showHistory || showMemory;
 
-if (historySection) {
-historySection.hidden = !showHistory;
-}
+  if (aboutSection) {
+    aboutSection.hidden = !showAbout;
+  }
 
-if (view === "chat") {
-chatSection.hidden = false;
+  if (historySection) {
+    historySection.hidden = !showHistory;
+  }
 
-chatSection.scrollIntoView({  
-  behavior: "smooth",  
-  block: "start"  
-});  
+  if (memorySection) {
+    memorySection.hidden = !showMemory;
+  }
 
-if (!isSending) {  
-  chatInput.focus();  
-}
+  if (view === "chat") {
+    chatSection.hidden = false;
 
-} else if (showAbout) {
-aboutSection.scrollIntoView({
-behavior: "smooth",
-block: "start"
-});
+    chatSection.scrollIntoView({
+      behavior: "smooth",
+      block: "start"
+    });
 
-} else if (showHistory) {
-renderChatHistory();
+    if (!isSending) {
+      chatInput.focus();
+    }
 
-historySection.scrollIntoView({  
-  behavior: "smooth",  
-  block: "start"  
-});
+  } else if (showAbout) {
+    aboutSection.scrollIntoView({
+      behavior: "smooth",
+      block: "start"
+    });
 
-} else {
-window.scrollTo({
-top: 0,
-behavior: "smooth"
-});
+  } else if (showHistory) {
+    renderChatHistory();
+
+    historySection.scrollIntoView({
+      behavior: "smooth",
+      block: "start"
+    });
+
+  } else if (showMemory) {
+    if (typeof renderGlobalMemory === "function") {
+      renderGlobalMemory();
+    }
+
+    memorySection.scrollIntoView({
+      behavior: "smooth",
+      block: "start"
+    });
+
+  } else {
+    window.scrollTo({
+      top: 0,
+      behavior: "smooth"
+    });
+  }
+
+  menu.hidden = true;
+
+  menuBtn.setAttribute(
+    "aria-expanded",
+    "false"
+  );
 }
 
 menu.hidden = true;
@@ -1145,6 +1172,15 @@ backToChatBtn.addEventListener("click", () => {
 showView("chat");
 });
 }
+
+const backFromMemoryBtn = $("#backFromMemoryBtn");
+
+if (backFromMemoryBtn) {
+  backFromMemoryBtn.addEventListener("click", () => {
+    showView("chat");
+  });
+}
+
 
 menuBtn.addEventListener("click", () => {
 menu.hidden = !menu.hidden;
