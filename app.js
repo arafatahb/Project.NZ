@@ -1064,6 +1064,7 @@ menu.hidden = true;
 // 17. NAVIGATION
 // ==========================================
 
+
 function showView(view) {
 const showAbout = view === "about";
 const showHistory = view === "history";
@@ -1119,6 +1120,14 @@ menuBtn.setAttribute(
 );
 }
 
+menu.hidden = true;
+
+menuBtn.setAttribute(
+"aria-expanded",
+"false"
+);
+}
+
 $("#startChatBtn").addEventListener("click", () => {
 showView("chat");
 });
@@ -1146,6 +1155,7 @@ showView("chat");
 });
 }
 
+
 menuBtn.addEventListener("click", () => {
 menu.hidden = !menu.hidden;
 
@@ -1160,39 +1170,6 @@ button.addEventListener("click", () => {
 showView(button.dataset.view);
 });
 });
-
-// ==========================================
-// 18. NETWORK STATUS
-// ==========================================
-
-function updateNetworkState() {
-  const networkState = $("#networkState");
-
-  if (networkState) {
-    networkState.textContent =
-      navigator.onLine ? "Online" : "Offline";
-  }
-
-  const mode = $("#connectionMode");
-
-  if (mode) {
-    mode.textContent =
-      AI_ENDPOINT && navigator.onLine
-        ? "AI READY"
-        : "LOCAL MODE";
-  }
-}
-window.addEventListener("online", updateNetworkState);
-window.addEventListener("offline", updateNetworkState);
-
-updateNetworkState();
-
-// ==========================================
-// 19. RESTORE SAVED CONVERSATIONS
-// ==========================================
-
-loadConversationData();
-
 // ==========================================
 // 20. PWA INSTALLATION
 // ==========================================
